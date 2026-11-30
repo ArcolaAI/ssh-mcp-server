@@ -57,6 +57,13 @@
         "major-review"
       ],
       "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "@types/node follows the Node runtime the estate runs (NODE_PIN 24, aai-docs .claude/topics/toolchain-versions.md): types for a newer major declare APIs the runtime lacks. Raise allowedVersions with NODE_PIN (Ben 5a, 2026-11-30).",
+      "matchPackageNames": [
+        "@types/node"
+      ],
+      "allowedVersions": "<25"
     }
   ],
   "dependencyDashboard": false,
