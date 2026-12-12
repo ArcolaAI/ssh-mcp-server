@@ -24,8 +24,9 @@ This repository is the Arcola estate's fork of [classfang/ssh-mcp-server](https:
 
 - **Versioning:** `<upstream>-arcolaai.<n>`; the package name is unchanged so the installed bin stays `ssh-mcp-server`.
 - **`build/` is committed.** The estate installs from git with npm scripts disabled, so nothing compiles at install time. `.github/workflows/build-matches-source.yml` recompiles `src/` on every push and pull request and fails if the committed `build/` differs; rebuild with `npm run compile` (= `npx tsc`) and commit the result whenever `src/` changes. The script is named `compile`, not `build`, on purpose: npm's git fetcher treats a `build` script as a reason to run a nested `npm install` at install time, which the estate's `min-release-age` floor refuses. `.gitattributes` forces LF so a Windows checkout compiles byte-identically.
-- **Tests:** `node --test test/*.test.js` (or `npm test`, which builds first). 179 pass, 2 skipped, at the source switch; 188 pass with the jump host (`-arcolaai.2`).
+- **Tests:** `node --test test/*.test.js` (or `npm test`, which builds first). 179 pass, 2 skipped, at the source switch; 188 pass with the jump host (`-arcolaai.2`); 216 pass, 2 skipped, with HTTP mode (`-arcolaai.3`).
 - **Patches carried:** host-key verification against OpenSSH `known_hosts`, on by default and fail-closed (`#1`); this fork's packaging (`#2`); a one-hop jump host, `jump` (section 5a), with both host keys verified.
+- **HTTP mode (`-arcolaai.3`):** `--mcp-transport http` serves every configured connection from ONE daemon, at `POST /mcp/<connectionName>`, instead of one stdio process per server per Claude window. It binds loopback only (`--http-host` 127.0.0.1 or ::1, refused otherwise), refuses to start without a bearer token (`--http-token-file`), and refuses a request carrying an `Origin` header, a foreign `Host`, a wrong token or a body over 1 MiB. `--http-max-concurrency` (default 4) and `--http-queue-timeout-ms` (default 60000) bound each connection. stdio stays the default. The estate runs the daemon through `aai-docs/scripts/ssh-mcp-daemon.py` and points `~/.claude.json` at it with `assemble-claude-json.py --ssh-mode http`.
 - **Upstream releases** surface as a Renovate pull request in `arcola-ai-platform` (the registry version is watched there); cherry-pick onto this fork, rebuild, bump `-arcolaai.<n>`, and re-pin the commit SHA in `workstation/package.json`.
 
 ## 📝 Project Overview
@@ -191,7 +192,7 @@ You can also specify a custom SSH config file path:
 
 When the target host is only reachable through a proxy, use `--proxy` with a SOCKS5, HTTP, or HTTPS proxy.
 
-```json
+```jsonc
 {
   "mcpServers": {
     "ssh-mcp-server": {
@@ -203,7 +204,7 @@ When the target host is only reachable through a proxy, use `--proxy` with a SOC
         "--port", "22",
         "--username", "root",
         "--password", "pwd123456",
-        "--proxy", "http://username:password@proxy-host:proxy-port"
+        "--proxy", "http://username:password@proxy-host:proxy-port"  // credential-scan-allow (placeholder)
       ]
     }
   }
@@ -213,10 +214,10 @@ When the target host is only reachable through a proxy, use `--proxy` with a SOC
 Supported URL formats:
 
 ```text
-socks://username:password@proxy-host:1080
-socks5://username:password@proxy-host:1080
-http://username:password@proxy-host:8080
-https://username:password@proxy-host:8443
+socks://username:password@proxy-host:1080  # credential-scan-allow (placeholder)
+socks5://username:password@proxy-host:1080  # credential-scan-allow (placeholder)
+http://username:password@proxy-host:8080  # credential-scan-allow (placeholder)
+https://username:password@proxy-host:8443  # credential-scan-allow (placeholder)
 ```
 
 HTTP and HTTPS proxies use the `CONNECT` method to tunnel to the SSH server, with optional Basic proxy authentication. HTTP and HTTPS default to ports `80` and `443`; SOCKS5 requires an explicit port. HTTPS proxy certificates are verified using the default Node.js trust store.
