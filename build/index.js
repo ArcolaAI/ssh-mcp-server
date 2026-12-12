@@ -3,7 +3,6 @@ import { SshMcpServer } from "./core/mcp-server.js";
 import { SERVER_CONFIG } from "./config/server.js";
 import { Logger } from "./utils/logger.js";
 import { CommandLineParser } from "./cli/command-line-parser.js";
-import { resolveHttpServerOptions, runHttpDaemon } from "./core/http-server.js";
 const HELP_TEXT = `Usage: ssh-mcp-server [options] [host port username password]
 
 Options:
@@ -56,7 +55,10 @@ async function main() {
     }
     const parsedArgs = CommandLineParser.parseArgs();
     if (parsedArgs.mcpTransport === "http") {
-        // Validate everything (token, loopback host, port) before touching SSH.
+        // Loaded only in HTTP mode, so stdio start-up does not pay for node:http
+        // and the SDK's HTTP transport. Validate everything (token, loopback host,
+        // port) before touching SSH.
+        const { resolveHttpServerOptions, runHttpDaemon } = await import("./core/http-server.js");
         const options = resolveHttpServerOptions(parsedArgs.http);
         await runHttpDaemon(parsedArgs.configs, options, parsedArgs.preConnect);
         return;
