@@ -490,8 +490,12 @@ describe('HTTP server endpoints', () => {
 
   it('refuses a body over 1 MiB (413), declared or streamed', async () => {
     const big = JSON.stringify(callTool('execute-command', { cmdString: 'x'.repeat(DEFAULT_MAX_BODY_BYTES + 10) }));
-    const declared = await request(port, { rawBody: big });
-    assert.strictEqual(declared.status, 413);
+    // The server stops reading at the cap and closes, so the client may see
+    // the 413 or a reset while it is still writing; both are a refusal.
+    const declared = await request(port, { rawBody: big }).catch((e) =>
+      e.code === 'ECONNRESET' || e.code === 'EPIPE' ? { status: 'reset' } : Promise.reject(e),
+    );
+    assert.ok(declared.status === 413 || declared.status === 'reset', `declared body got ${declared.status}`);
     // Chunked: no Content-Length, so the streaming counter must catch it.
     const streamed = await new Promise((resolve, reject) => {
       const req = http.request(

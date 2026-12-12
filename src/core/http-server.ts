@@ -370,16 +370,8 @@ export class SshMcpHttpServer {
       return;
     }
 
-    const declaredLength = Number(req.headers["content-length"]);
-    if (Number.isFinite(declaredLength) && declaredLength > this.options.maxBodyBytes) {
-      auditToolCall(endpoint, "-", "refused", "HTTP_BODY_TOO_LARGE");
-      jsonRpcError(res, 413, `Request body exceeds ${this.options.maxBodyBytes} bytes`, {
-        Connection: "close",
-      });
-      req.resume();
-      return;
-    }
-
+    // One cap, counted on the bytes actually received (a declared
+    // Content-Length is not trusted either way); reading stops at the cap.
     let raw: Buffer;
     try {
       raw = await readBody(req, this.options.maxBodyBytes);
