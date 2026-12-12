@@ -2,19 +2,19 @@ import { z } from "zod";
 import { SSHConnectionManager } from "../services/ssh-connection-manager.js";
 import { Logger } from "../utils/logger.js";
 import { toToolError } from "../utils/tool-error.js";
+import { runBoundToolCall } from "./binding.js";
+const DESCRIPTION = "Upload file to connected server";
+const baseShape = {
+    localPath: z.string().describe("Local path"),
+    remotePath: z.string().describe("Remote path"),
+};
 /**
- * Register file upload tool
+ * Register file upload tool. With a binding (HTTP mode) the tool has no
+ * connectionName parameter and always uses the bound connection.
  */
-export function registerUploadTool(server) {
+export function registerUploadTool(server, binding) {
     const sshManager = SSHConnectionManager.getInstance();
-    server.registerTool("upload", {
-        description: "Upload file to connected server",
-        inputSchema: {
-            localPath: z.string().describe("Local path"),
-            remotePath: z.string().describe("Remote path"),
-            connectionName: z.string().optional().describe("SSH connection name (optional, default is 'default')"),
-        },
-    }, async ({ localPath, remotePath, connectionName }) => {
+    const run = async (localPath, remotePath, connectionName) => {
         try {
             const result = await sshManager.upload(localPath, remotePath, connectionName);
             return {
@@ -36,5 +36,16 @@ export function registerUploadTool(server) {
                 isError: true,
             };
         }
-    });
+    };
+    if (binding) {
+        server.registerTool("upload", { description: DESCRIPTION, inputSchema: baseShape }, async ({ localPath, remotePath }) => runBoundToolCall(binding, "upload", true, () => run(localPath, remotePath, binding.connectionName)));
+        return;
+    }
+    server.registerTool("upload", {
+        description: DESCRIPTION,
+        inputSchema: {
+            ...baseShape,
+            connectionName: z.string().optional().describe("SSH connection name (optional, default is 'default')"),
+        },
+    }, async ({ localPath, remotePath, connectionName }) => run(localPath, remotePath, connectionName));
 }

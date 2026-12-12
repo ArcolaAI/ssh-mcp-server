@@ -3,6 +3,8 @@
 import { SshMcpServer } from "./core/mcp-server.js";
 import { SERVER_CONFIG } from "./config/server.js";
 import { Logger } from "./utils/logger.js";
+import { CommandLineParser } from "./cli/command-line-parser.js";
+import { resolveHttpServerOptions, runHttpDaemon } from "./core/http-server.js";
 
 const HELP_TEXT = `Usage: ssh-mcp-server [options] [host port username password]
 
@@ -30,6 +32,13 @@ Options:
   --pty <true|false>              Allocate pseudo-tty for exec mode commands (default: true)
   --try-keyboard                  Enable keyboard-interactive authentication
   --pre-connect                   Pre-connect to all SSH servers on startup
+  --mcp-transport <stdio|http>    MCP transport (default: stdio)
+  --http-host <host>              HTTP mode bind address: 127.0.0.1 (default) or ::1 only
+  --http-port <port>              HTTP mode port (required in HTTP mode)
+  --http-token-file <path>        HTTP mode bearer token: first line of this file
+                                  (else env SSH_MCP_HTTP_TOKEN; no token, no start)
+  --http-max-concurrency <n>      HTTP mode tool calls in flight per connection (default: 4)
+  --http-queue-timeout-ms <ms>    HTTP mode wait for a free slot before refusing (default: 60000)
   --version, -v                   Print package version
   --help                          Print this help message`;
 
@@ -51,8 +60,16 @@ async function main(): Promise<void> {
     return;
   }
 
+  const parsedArgs = CommandLineParser.parseArgs();
+  if (parsedArgs.mcpTransport === "http") {
+    // Validate everything (token, loopback host, port) before touching SSH.
+    const options = resolveHttpServerOptions(parsedArgs.http);
+    await runHttpDaemon(parsedArgs.configs, options, parsedArgs.preConnect);
+    return;
+  }
+
   const sshMcpServer = new SshMcpServer();
-  await sshMcpServer.run();
+  await sshMcpServer.run(parsedArgs);
 }
 
 main().catch((error) => Logger.handleError(error, "【SSH MCP Server Error】", true));

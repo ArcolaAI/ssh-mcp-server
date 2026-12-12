@@ -1,4 +1,5 @@
 import { SSHConnectionManager } from "../services/ssh-connection-manager.js";
+import { runBoundToolCall } from "./binding.js";
 export function formatServerList(servers) {
     if (servers.length === 0) {
         return "No SSH servers configured.";
@@ -30,14 +31,15 @@ export function formatServerList(servers) {
     ].join("\n");
 }
 /**
- * Register list-servers tool
+ * Register list-servers tool. With a binding (HTTP mode) it lists only the
+ * bound connection: an endpoint does not disclose its siblings.
  */
-export function registerListServersTool(server) {
-    server.registerTool("list-servers", {
-        description: "List all available SSH server configurations",
-    }, async () => {
+export function registerListServersTool(server, binding) {
+    const list = () => {
         const sshManager = SSHConnectionManager.getInstance();
-        const servers = sshManager.getAllServerInfos();
+        const servers = sshManager
+            .getAllServerInfos()
+            .filter((info) => !binding || info.name === binding.connectionName);
         return {
             content: [
                 {
@@ -46,5 +48,10 @@ export function registerListServersTool(server) {
                 },
             ],
         };
-    });
+    };
+    server.registerTool("list-servers", {
+        description: "List all available SSH server configurations",
+    }, async () => binding
+        ? runBoundToolCall(binding, "list-servers", false, async () => list())
+        : list());
 }
