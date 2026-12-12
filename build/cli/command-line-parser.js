@@ -44,6 +44,15 @@ export class CommandLineParser {
         }
         throw new Error(`hostKeyVerification must be "known_hosts" or "off", got: ${String(value)}`);
     }
+    static parseMcpTransport(value) {
+        if (value === undefined || value === null || value === "" || value === "stdio") {
+            return "stdio";
+        }
+        if (value === "http") {
+            return "http";
+        }
+        throw new Error(`--mcp-transport must be 'stdio' or 'http', got: ${String(value)}`);
+    }
     static parseTransportMode(value) {
         if (value === undefined || value === null || value === "") {
             return undefined;
@@ -106,6 +115,12 @@ export class CommandLineParser {
                 "host-key-verification": { type: "string" },
                 "known-hosts-file": { type: "string" },
                 "pre-connect": { type: "boolean" },
+                "mcp-transport": { type: "string" },
+                "http-host": { type: "string" },
+                "http-port": { type: "string" },
+                "http-token-file": { type: "string" },
+                "http-max-concurrency": { type: "string" },
+                "http-queue-timeout-ms": { type: "string" },
             },
             allowPositionals: true,
         });
@@ -273,9 +288,20 @@ export class CommandLineParser {
                     : undefined,
             });
         }
+        const mcpTransport = this.parseMcpTransport(values["mcp-transport"]);
         return {
             configs: configMap,
             preConnect: values["pre-connect"] === true,
+            mcpTransport,
+            http: mcpTransport === "http"
+                ? {
+                    host: values["http-host"],
+                    port: values["http-port"],
+                    tokenFile: values["http-token-file"],
+                    maxConcurrency: values["http-max-concurrency"],
+                    queueTimeoutMs: values["http-queue-timeout-ms"],
+                }
+                : undefined,
         };
     }
     /**
@@ -380,6 +406,7 @@ export class CommandLineParser {
                         .filter(Boolean)
                     : undefined,
             commandTemplate: this.parseCommandTemplate(config.commandTemplate),
+            maxConcurrentRequests: this.parseTimeout(config.maxConcurrentRequests, "maxConcurrentRequests"),
         };
     }
     static parseCommandTemplate(value) {

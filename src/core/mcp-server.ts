@@ -5,6 +5,7 @@ import { CommandLineParser } from "../cli/command-line-parser.js";
 import { Logger } from "../utils/logger.js";
 import { registerAllTools } from "../tools/index.js";
 import { SERVER_CONFIG } from "../config/server.js";
+import type { ParsedArgs } from "../models/types.js";
 
 /**
  * MCP Server class
@@ -74,9 +75,9 @@ export class SshMcpServer {
   /**
    * Run the server
    */
-  public async run(): Promise<void> {
+  public async run(preParsedArgs?: ParsedArgs): Promise<void> {
     // Initialize SSH configuration
-    const parsedArgs = CommandLineParser.parseArgs();
+    const parsedArgs = preParsedArgs ?? CommandLineParser.parseArgs();
     this.sshManager.setConfig(parsedArgs.configs);
     this.registerShutdownHandlers();
 

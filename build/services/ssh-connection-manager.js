@@ -137,7 +137,24 @@ export class SSHConnectionManager {
     // needs one decoder for its whole lifetime rather than a decode per chunk.
     shellDecoders = new Map();
     defaultName = "default";
+    /**
+     * Local-path policy. stdio mode (the default) keeps the upstream behaviour:
+     * the process cwd is an allowed root. HTTP mode turns both flags the other
+     * way, because the daemon's cwd is no seat's workspace: local roots come only
+     * from each connection's allowedLocalPaths, and upload/download is refused
+     * outright on a connection that configures none.
+     */
+    localPathPolicy = {
+        includeCwd: true,
+        requireConfiguredRoots: false,
+    };
     constructor() { }
+    setLocalPathPolicy(policy) {
+        this.localPathPolicy = { ...policy };
+    }
+    getLocalPathPolicy() {
+        return { ...this.localPathPolicy };
+    }
     /**
      * Get singleton instance
      */
@@ -323,6 +340,12 @@ export class SSHConnectionManager {
         if (localPath.includes("\0")) {
             throw new ToolError("LOCAL_PATH_NOT_ALLOWED", "Local path must not contain null bytes.", false);
         }
+        if (this.localPathPolicy.requireConfiguredRoots) {
+            const configured = this.getConfig(name).allowedLocalPaths || [];
+            if (configured.filter((p) => p.trim().length > 0).length === 0) {
+                throw new ToolError("LOCAL_PATH_NOT_ALLOWED", "Upload and download are refused on this connection: it configures no allowedLocalPaths.", false);
+            }
+        }
         const resolvedPath = path.resolve(localPath);
         const allowedRoots = this.getAllowedLocalRoots(name);
         const parentPath = path.dirname(resolvedPath);
@@ -346,7 +369,8 @@ export class SSHConnectionManager {
     }
     getAllowedLocalRoots(name) {
         const config = this.getConfig(name);
-        return [process.cwd(), ...(config.allowedLocalPaths || [])]
+        const base = this.localPathPolicy.includeCwd ? [process.cwd()] : [];
+        return [...base, ...(config.allowedLocalPaths || [])]
             .filter((allowedPath) => allowedPath.trim().length > 0)
             .map((allowedPath) => {
             const resolvedRoot = path.resolve(allowedPath);
