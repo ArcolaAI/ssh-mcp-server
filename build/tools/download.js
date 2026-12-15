@@ -2,19 +2,19 @@ import { z } from "zod";
 import { SSHConnectionManager } from "../services/ssh-connection-manager.js";
 import { Logger } from "../utils/logger.js";
 import { toToolError } from "../utils/tool-error.js";
+import { runBoundToolCall } from "./binding.js";
+const DESCRIPTION = "Download file from connected server";
+const baseShape = {
+    remotePath: z.string().describe("Remote path"),
+    localPath: z.string().describe("Local path"),
+};
 /**
- * Register file download tool
+ * Register file download tool. With a binding (HTTP mode) the tool has no
+ * connectionName parameter and always uses the bound connection.
  */
-export function registerDownloadTool(server) {
+export function registerDownloadTool(server, binding) {
     const sshManager = SSHConnectionManager.getInstance();
-    server.registerTool("download", {
-        description: "Download file from connected server",
-        inputSchema: {
-            remotePath: z.string().describe("Remote path"),
-            localPath: z.string().describe("Local path"),
-            connectionName: z.string().optional().describe("SSH connection name (optional, default is 'default')"),
-        },
-    }, async ({ remotePath, localPath, connectionName }) => {
+    const run = async (remotePath, localPath, connectionName) => {
         try {
             const result = await sshManager.download(remotePath, localPath, connectionName);
             return {
@@ -36,5 +36,16 @@ export function registerDownloadTool(server) {
                 isError: true,
             };
         }
-    });
+    };
+    if (binding) {
+        server.registerTool("download", { description: DESCRIPTION, inputSchema: baseShape }, async ({ remotePath, localPath }) => runBoundToolCall(binding, "download", true, () => run(remotePath, localPath, binding.connectionName)));
+        return;
+    }
+    server.registerTool("download", {
+        description: DESCRIPTION,
+        inputSchema: {
+            ...baseShape,
+            connectionName: z.string().optional().describe("SSH connection name (optional, default is 'default')"),
+        },
+    }, async ({ remotePath, localPath, connectionName }) => run(remotePath, localPath, connectionName));
 }

@@ -15,6 +15,8 @@ export type ToolErrorCode =
   | "OPERATION_TIMEOUT"
   | "SFTP_ERROR"
   | "UNSUPPORTED_IN_SHELL_MODE"
+  | "CONNECTION_NOT_BOUND"
+  | "CONCURRENCY_QUEUE_TIMEOUT"
   | "UNKNOWN_ERROR";
 
 export class ToolError extends Error {

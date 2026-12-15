@@ -34,6 +34,7 @@ export interface SSHConfig {
   commandTemplate?: string; // Command template, use <quotedCommand> for shell arguments or <command> for raw insertion
   hostKeyVerification?: "known_hosts" | "off"; // Host-key verification mode. "known_hosts" (default) checks the offered host key against knownHostsFile and refuses on unknown host, mismatch or @revoked; "off" accepts any host key (ssh2 default). Must be set explicitly to disable
   knownHostsFile?: string; // Path to the OpenSSH known_hosts file, default: ~/.ssh/known_hosts
+  maxConcurrentRequests?: number; // HTTP mode only: tool calls in flight on this connection at once, process-wide; further calls queue. Default: --http-max-concurrency (4)
 }
 
 /**
@@ -100,4 +101,18 @@ export interface ServerStatus {
 export interface ParsedArgs {
   configs: SshConnectionConfigMap;
   preConnect: boolean;
+  mcpTransport: "stdio" | "http";
+  http?: HttpCliOptions;
+}
+
+/**
+ * Raw HTTP-mode options as given on the command line (validated by
+ * resolveHttpServerOptions in core/http-server.ts, which fails closed).
+ */
+export interface HttpCliOptions {
+  host?: string;
+  port?: string;
+  tokenFile?: string;
+  maxConcurrency?: string;
+  queueTimeoutMs?: string;
 }

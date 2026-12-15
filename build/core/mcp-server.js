@@ -58,9 +58,9 @@ export class SshMcpServer {
     /**
      * Run the server
      */
-    async run() {
+    async run(preParsedArgs) {
         // Initialize SSH configuration
-        const parsedArgs = CommandLineParser.parseArgs();
+        const parsedArgs = preParsedArgs ?? CommandLineParser.parseArgs();
         this.sshManager.setConfig(parsedArgs.configs);
         this.registerShutdownHandlers();
         // Register tools before accepting MCP requests.

@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SSHConnectionManager } from "../services/ssh-connection-manager.js";
+import { runBoundToolCall, type ToolBinding } from "./binding.js";
 
 type ServerInfo = ReturnType<SSHConnectionManager["getAllServerInfos"]>[number];
 
@@ -41,25 +42,33 @@ export function formatServerList(servers: ServerInfo[]): string {
 }
 
 /**
- * Register list-servers tool
+ * Register list-servers tool. With a binding (HTTP mode) it lists only the
+ * bound connection: an endpoint does not disclose its siblings.
  */
-export function registerListServersTool(server: McpServer): void {
+export function registerListServersTool(server: McpServer, binding?: ToolBinding): void {
+  const list = () => {
+    const sshManager = SSHConnectionManager.getInstance();
+    const servers = sshManager
+      .getAllServerInfos()
+      .filter((info) => !binding || info.name === binding.connectionName);
+    return {
+      content: [
+        {
+          type: "text" as const,
+          text: formatServerList(servers),
+        },
+      ],
+    };
+  };
+
   server.registerTool(
     "list-servers",
     {
       description: "List all available SSH server configurations",
     },
-    async () => {
-      const sshManager = SSHConnectionManager.getInstance();
-      const servers = sshManager.getAllServerInfos();
-      return {
-        content: [
-          {
-            type: "text",
-            text: formatServerList(servers),
-          },
-        ],
-      };
-    },
+    async () =>
+      binding
+        ? runBoundToolCall(binding, "list-servers", false, async () => list())
+        : list(),
   );
 }

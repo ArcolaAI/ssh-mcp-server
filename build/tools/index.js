@@ -5,10 +5,11 @@ import { registerListServersTool } from "./list-servers.js";
 /**
  * Register all tools
  * @param server MCP server instance
+ * @param binding HTTP mode: bind every tool to one connection (no connectionName parameter)
  */
-export function registerAllTools(server) {
-    registerExecuteCommandTool(server);
-    registerUploadTool(server);
-    registerDownloadTool(server);
-    registerListServersTool(server);
+export function registerAllTools(server, binding) {
+    registerExecuteCommandTool(server, binding);
+    registerUploadTool(server, binding);
+    registerDownloadTool(server, binding);
+    registerListServersTool(server, binding);
 }
